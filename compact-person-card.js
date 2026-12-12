@@ -5,7 +5,7 @@
  * card with the person's recent trail.
  * Single file, no build step, no dependencies.
  */
-const CARD_VERSION = '1.0.0';
+const CARD_VERSION = '1.0.1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
@@ -53,9 +53,17 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .inf b{display:block;font-size:13px;font-weight:500;line-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .empty{padding:12px;color:var(--secondary-text-color);text-align:center}
 @container (max-width:410px){.tiles{padding-left:10px;padding-right:10px}}
+.tiles.compact .tile{gap:4px;padding:5px 0 5px 5px}
+.tiles.compact .av{width:30px;height:30px;font-size:12px;border-width:3px}
+.tiles.compact .av.ic ha-icon{--mdc-icon-size:18px}
+.tiles.compact .name{font-size:13px}
+.tiles.compact .pill{padding:0 6px;font-size:10.5px}
+.tiles.compact .chev{width:16px}
+.tiles.compact .chev svg{width:16px;height:16px}
+.tiles.compact .sp{width:4px}
 `;
 
-class PeopleCard extends HTMLElement {
+class CompactPersonCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
@@ -63,7 +71,8 @@ class PeopleCard extends HTMLElement {
     this._pend = {};
     this._timers = {};
     this._maps = {};
-    this._narrow = false;
+    this._w = 0;
+    this._layoutKey = '';
     this.shadowRoot.addEventListener('click', (e) => this._onClick(e));
     this.shadowRoot.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
   }
@@ -112,9 +121,11 @@ class PeopleCard extends HTMLElement {
 
   connectedCallback() {
     this._ro = new ResizeObserver(() => {
-      const w = this.getBoundingClientRect().width;
-      const narrow = w > 0 && w <= 410;
-      if (narrow !== this._narrow) { this._narrow = narrow; this._render(); }
+      this._w = Math.round(this.getBoundingClientRect().width);
+      if (!this._config) return;
+      const { cols, compact } = this._layout();
+      const key = `${cols}-${compact}`;
+      if (key !== this._layoutKey) { this._layoutKey = key; this._render(); }
     });
     this._ro.observe(this);
   }
@@ -192,9 +203,13 @@ class PeopleCard extends HTMLElement {
     return `${d >= 100 ? d.toFixed(0) : d.toFixed(1)} ${this._unitIsMiles() ? 'mi' : 'km'}`;
   }
 
-  _cols() {
+  // Three tiles per row whenever they fit (a compact tile on narrower cards), two per row on very narrow ones.
+  _layout() {
     const n = this._config.people.length + this._config.toggles.length;
-    return Math.max(1, Math.min(n, this._narrow ? 2 : 3));
+    const w = this._w || 999;
+    const max = this._config.columns || (w < 345 ? 2 : 3);
+    const cols = Math.max(1, Math.min(n, max));
+    return { cols, compact: cols >= 3 && w < 420 };
   }
 
   async _ensureMap(id) {
@@ -234,7 +249,7 @@ class PeopleCard extends HTMLElement {
   _render() {
     const c = this._config;
     if (!c || !this._hass) return;
-    const cols = this._cols();
+    const { cols, compact } = this._layout();
     const items = [];
     c.people.forEach((p) => {
       const st = this._hass.states[p.entity];
@@ -269,12 +284,12 @@ class PeopleCard extends HTMLElement {
         if (open) out.push(this._panel(open.id, open.st));
       }
     });
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card class="${c.pill_style === 'soft' ? '' : 'bright'}"><div class="tiles" style="--cols:${cols}">${out.join('')}</div></ha-card>`;
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card class="${c.pill_style === 'soft' ? '' : 'bright'}"><div class="tiles ${compact ? 'compact' : ''}" style="--cols:${cols}">${out.join('')}</div></ha-card>`;
     if (this._open) { this._attachMap(); this._ensureMap(this._open); }
   }
 }
 
-if (!customElements.get('compact-person-card')) customElements.define('compact-person-card', PeopleCard);
+if (!customElements.get('compact-person-card')) customElements.define('compact-person-card', CompactPersonCard);
 
 window.customCards = window.customCards || [];
 window.customCards.push({
@@ -284,4 +299,4 @@ window.customCards.push({
   preview: true,
 });
 
-console.info(`%c compact-person-card %c ${CARD_VERSION}`, 'color:white;background:blue;font-weight:700', 'color:blue;background:white;font-weight:700');
+console.info(`%c COMPACT-PERSON-CARD %c ${CARD_VERSION}`, 'color:white;background:blue;font-weight:700', 'color:blue;background:white;font-weight:700');
