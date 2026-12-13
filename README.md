@@ -1,4 +1,4 @@
-# Compact Person Card Card
+# Compact Person Card
 A custom card for [Home Assistant](https://www.home-assistant.io/) designed to display person statuses.
 
 ## How to Install
